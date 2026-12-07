@@ -20,7 +20,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "test:api": "nest build && node test/api-e2e/run.mjs",
     "migrate": "env-cmd -f .env -- sequelize-cli db:migrate",
-    "migrate:status": "env-cmd -f .env -- sequelize-cli db:migrate:status",
+    "db:wait": "tsx src/database/wait-for-db.cli.ts",
+    "migrate:deploy": "tsx src/database/wait-for-db.cli.ts && sequelize-cli db:migrate",
+    "migrate:status":"env-cmd -f .env -- sequelize-cli db:migrate:status",
     "seed": "env-cmd -f .env -- sequelize-cli db:seed:all",
     "migrate:undo": "env-cmd -f .env -- sequelize-cli db:migrate:undo --name $npm_config_name",
     "gen:migration": "env-cmd -f .env -- sequelize-cli migration:generate --name $npm_config_name"

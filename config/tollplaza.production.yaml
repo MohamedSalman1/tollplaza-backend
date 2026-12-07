@@ -2,6 +2,9 @@ appenv: 'tollplaza_production'
 
 databases:
   tollplaza_db:
+    # On Render these come from DB_NAME / DB_USER / DB_PASSWORD / DB_HOST /
+    # DB_PORT (wired from the db private service in render.yaml), which
+    # override the values here. Never put real credentials in this file.
     database: 'tollplaza'
     username: 'CHANGE_ME'
     password: 'CHANGE_ME'
@@ -29,6 +32,7 @@ ipapi:
 redis:
   # Live-stream fan-out across app servers, and revoked sessions (logout).
   # Leave url empty to use in-memory versions (one app server only).
-  url: 'redis://CHANGE_ME:6379'
+  # REDIS_URL in the environment overrides this.
+  url: ''
   # Prefix for every key and channel, so environments can share a server
   key_prefix: 'tollplaza:'

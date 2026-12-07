@@ -1,0 +1,46 @@
+# Local stack mirroring render.yaml: same MariaDB image, same env var names.
+#
+#   docker compose up -d db          # just the DB; run the app with pnpm start:dev
+#   docker compose up --build        # DB + app (migrations run on start)
+#
+# Values come from .env (see .env.example), with dev-only fallbacks.
+services:
+  db:
+    image: docker.io/library/mariadb:11
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-tollplaza}
+      MARIADB_USER: ${DB_USER:-tollplaza}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-tollplaza}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MARIADB_AUTO_UPGRADE: "1"
+    ports:
+      # Host port defaults to 3307 so it doesn't clash with a local MySQL
+      - "${DB_HOST_PORT:-3307}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    # No depends_on on purpose: the app must cope with the DB starting late,
+    # as it does on Render (it retries with backoff).
+    environment:
+      NODE_ENV: tollplaza.local
+      PORT: 5000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-tollplaza}
+      DB_USER: ${DB_USER:-tollplaza}
+      DB_PASSWORD: ${DB_PASSWORD:-tollplaza}
+      REDIS_URL: ""
+      JWT_SECRET: ${JWT_SECRET:-dev-only-not-a-secret}
+      STATIC_API_KEY: ${STATIC_API_KEY:-}
+    ports:
+      - "${APP_HOST_PORT:-5000}:5000"
+
+volumes:
+  mariadb-data:

@@ -1,0 +1,85 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+#
+#   db                - MariaDB 11 as a private service with a persistent disk
+#                       (Render has no managed MySQL/MariaDB). Reachable only
+#                       from services in this workspace + region, on port 3306.
+#   tollplaza-apihub  - the NestJS API. Runs migrations before each deploy.
+#
+# See DEPLOY.md for first-time setup, connecting to the DB and restores.
+services:
+  - type: pserv
+    name: db
+    runtime: image
+    image:
+      url: docker.io/library/mariadb:11
+    plan: starter
+    region: singapore
+    disk:
+      name: mariadb-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MARIADB_DATABASE
+        value: tollplaza
+      - key: MARIADB_USER
+        value: tollplaza
+      - key: MARIADB_PASSWORD
+        generateValue: true
+      - key: MARIADB_ROOT_PASSWORD
+        generateValue: true
+      # mariadb:11 floats to the newest 11.x; upgrade the data dir in place
+      # when the image's minor version changes
+      - key: MARIADB_AUTO_UPGRADE
+        value: "1"
+
+  - type: web
+    name: tollplaza-apihub
+    runtime: node
+    plan: starter
+    region: singapore
+    # pnpm 11 matches pnpm-lock.yaml / pnpm-workspace.yaml (allowBuilds).
+    # Dev dependencies are installed too: nest build, sequelize-cli and tsx
+    # are needed by the build and the pre-deploy migration.
+    buildCommand: npx --yes pnpm@11 install --frozen-lockfile && npm run build
+    # Runs after the build, before the new instance gets traffic. A failure
+    # stops the deploy and the previous version keeps serving.
+    preDeployCommand: npm run migrate:deploy
+    startCommand: node dist/main
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
+      # Selects config/tollplaza.production.yaml (also the sequelize-cli env)
+      - key: NODE_ENV
+        value: tollplaza.production
+      - key: DB_HOST
+        fromService:
+          name: db
+          type: pserv
+          property: host
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        fromService:
+          name: db
+          type: pserv
+          envVarKey: MARIADB_DATABASE
+      - key: DB_USER
+        fromService:
+          name: db
+          type: pserv
+          envVarKey: MARIADB_USER
+      - key: DB_PASSWORD
+        fromService:
+          name: db
+          type: pserv
+          envVarKey: MARIADB_PASSWORD
+      # No REDIS_URL: redis.url is empty in the production YAML, so pub/sub
+      # and session revocation are in-memory (fine for a single instance;
+      # logouts are forgotten on restart). Add a Render Key Value service and
+      # set REDIS_URL from it before scaling past one instance.
+      - key: JWT_SECRET
+        generateValue: true
+      # Set in the dashboard: shared with the camera/ingest clients
+      - key: STATIC_API_KEY
+        sync: false

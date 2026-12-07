@@ -7,6 +7,8 @@ import * as fs from 'fs';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DatabaseModule } from './database.module';
+import { applyEnvOverrides } from './database/env-overrides';
+import { HealthModule } from './health/health.module';
 import { AuthModule } from './auth/auth.module';
 import { IngestModule } from './ingest/ingest.module';
 import { PlazasModule } from './plazas/plazas.module';
@@ -32,12 +34,17 @@ const loadYaml = () => {
     );
   }
   const path = `config/${process.env.NODE_ENV}.yaml`;
-  return yaml.load(fs.readFileSync(path, 'utf8')) as Record<string, any>;
+  // DB_* and REDIS_URL from the environment take precedence over the YAML
+  return applyEnvOverrides(
+    yaml.load(fs.readFileSync(path, 'utf8')) as Record<string, any>,
+  );
 };
 
 const V1 = '1';
 const PUBLIC_ROUTES = [
   { path: 'auth/login', method: RequestMethod.POST, version: V1 },
+  // Render's health check (healthCheckPath in render.yaml)
+  { path: 'health', method: RequestMethod.GET, version: V1 },
 ];
 // Machine-to-machine routes, authenticated with x-api-key instead of a JWT
 const API_KEY_ROUTES = [
@@ -75,6 +82,7 @@ const API_KEY_ROUTES = [
     WatchlistModule,
     LanesModule,
     StreamModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [

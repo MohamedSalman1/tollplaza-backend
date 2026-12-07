@@ -3,6 +3,7 @@ import { SequelizeModule } from '@nestjs/sequelize';
 import { ConfigService } from '@nestjs/config';
 import type { Dialect } from 'sequelize';
 import { DB_CONNECTION } from '@app/entities/constants/constants';
+import { waitForDatabase } from './database/wait-for-db';
 
 const logger = new Logger('DatabaseModule');
 
@@ -33,11 +34,19 @@ const POOL_OPTIONS = {
     SequelizeModule.forRootAsync({
       name: DB_CONNECTION,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
+      useFactory: async (config: ConfigService) => {
         const { synchronize, logging, ...db } =
           config.getOrThrow<DatabaseConfig>(`databases.${DB_CONNECTION}`);
+        // The DB may come up after the app (separate Render services, or
+        // docker compose): wait with exponential backoff before connecting
+        await waitForDatabase(db, { log: (m) => logger.warn(m) });
         return {
           ...db,
+          // No SSL (mysql2's default): on Render the DB is only reachable
+          // over the private network
+          // Backstop if the DB drops between the wait above and connecting
+          retryAttempts: 5,
+          retryDelay: 3000,
           autoLoadModels: true,
           // creates missing tables only; never alters existing ones
           synchronize: synchronize ?? false,
