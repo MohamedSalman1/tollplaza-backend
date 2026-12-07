@@ -2,13 +2,14 @@ appenv: 'tollplaza_production'
 
 databases:
   tollplaza_db:
-    # On Render these come from DB_NAME / DB_USER / DB_PASSWORD / DB_HOST /
-    # DB_PORT (wired from the db private service in render.yaml), which
-    # override the values here. Never put real credentials in this file.
-    database: 'tollplaza'
-    username: 'CHANGE_ME'
-    password: 'CHANGE_ME'
-    host: 'CHANGE_ME'
+    # DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT in the environment
+    # override the values here. This file is committed: host and password
+    # must come from Render's env only (DB_HOST = the MariaDB private
+    # service's internal hostname, DB_PASSWORD = its MARIADB_PASSWORD).
+    database: 'tollplaza' # = MARIADB_DATABASE on the db service
+    username: 'tollplaza' # = MARIADB_USER on the db service
+    password: '' # set DB_PASSWORD in Render
+    host: '' # set DB_HOST in Render (app refuses to start without it)
     dialect: 'mysql'
     port: 3306
     synchronize: false
