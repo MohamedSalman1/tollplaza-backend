@@ -25,6 +25,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 export async function waitForDatabase(db: DbTarget, options: Options = {}) {
   const { timeoutMs = 120_000, log = console.log } = options;
+
+  // A placeholder host means the DB_* env vars were never set: retrying
+  // can't help, so fail at once with a message that says what's missing
+  if (!db.host || db.host === 'CHANGE_ME') {
+    throw new Error(
+      `Database host is "${db.host ?? ''}": set DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD (see DEPLOY.md)`,
+    );
+  }
   const deadline = Date.now() + timeoutMs;
   let delay = 1000;
 
